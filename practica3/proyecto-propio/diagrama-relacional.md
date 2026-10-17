@@ -1,0 +1,32 @@
+﻿# Diagrama Relacional Completo — Proyecto_Primaria (18 Tablas)
+
+```mermaid
+erDiagram
+    TUTORES ||--o{ ALUMNOS : "tutor principal"
+    DOCENTES ||--|| GRUPOS : "es titular"
+    SALONES ||--|| GRUPOS : "asignado a"
+    GRUPOS ||--o{ ALUMNOS : "inscribe"
+    ALUMNOS ||--|{ ALUMNO_TUTORES : "tiene"
+    TUTORES ||--|| ALUMNO_TUTORES : "autorizado en"
+    GRUPOS ||--o{ HORARIOS : "tiene clase"
+    MATERIAS ||--o{ HORARIOS : "impartida en"
+    DOCENTES ||--o{ HORARIOS : "imparte"
+    SALONES ||--o{ HORARIOS : "aloja"
+    ALUMNOS ||--o{ CALIFICACIONES : "obtiene"
+    MATERIAS ||--o{ CALIFICACIONES : "evaluada en"
+    ALUMNOS ||--o{ PAGOS_COLEGIATURA : "realiza"
+    PERIODOS_COLEGIATURA ||--o{ PAGOS_COLEGIATURA : "corresponde a"
+    DOCENTES ||--o{ RECADOS : "envia"
+    GRUPOS ||--o{ RECADOS : "dirigido a grupo"
+    ALUMNOS ||--o{ RECADOS : "dirigido a alumno"
+    RECADOS ||--o{ RECADO_RESPUESTAS : "recibe"
+    ALUMNOS ||--o{ RECADO_RESPUESTAS : "responde por"
+    TUTORES ||--o{ RECADO_RESPUESTAS : "firma respuesta"
+    DOCENTES ||--o| USUARIOS : "cuenta docente"
+    ALUMNOS ||--o| USUARIOS : "cuenta familia"
+    ALUMNOS ||--o{ REGISTROS_ENFERMERIA : "atendido en"
+    USUARIOS ||--o{ REGISTROS_ENFERMERIA : "atiende"
+    ALUMNOS ||--o{ VENTAS_CAFETERIA : "consume"
+    USUARIOS ||--o{ VENTAS_CAFETERIA : "registra"
+    USUARIOS ||--o{ REPORTES_MANTENIMIENTO : "reporta"
+```
