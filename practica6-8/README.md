@@ -38,3 +38,42 @@ docker compose up --build --exit-code-from runner runner
 ## Generative AI Disclosure
 
 Generative AI tools (Gemini) were used as a technical assistant to draft boilerplate scripts (`exportar-grupo.py`, `run_all.py`, Docker Compose runner setup) and structure Markdown documentation templates. All functional dependencies, business rules, SQL queries, and database results were reviewed, executed, and verified directly by the team against PostgreSQL and RelaX.
+
+## Database Connection Architecture (Cloud vs. Local)
+
+The project backend (`Proyecto_Primaria/backend/app.py`) implements a decoupled database connection strategy using environment variables. For security reasons, no production credentials are stored in the GitHub repository; the exact same codebase automatically switches between **Neon PostgreSQL (Production)** and **Docker Compose (Local Development)** depending on the runtime environment.
+
+```mermaid
+flowchart TD
+    GH["GitHub Repository<br/>Proyecto_Primaria/backend/app.py<br/>(Source code without credentials)"]
+
+    GH -->|"Cloud Deployment"| RenderAPI
+    GH -->|"Local Build (Dockerfile)"| DockerAPI
+
+    subgraph Cloud ["Production Environment (Cloud)"]
+        Frontend["Web Frontend<br/>(index, alumnos, padres)"] -->|"HTTPS Requests /api/*"| RenderAPI["Flask + Gunicorn API on Render<br/>app.py (Lines 14-17)<br/>Reads os.getenv('DATABASE_URL')"]
+        RenderEnv["Render Dashboard → Environment<br/>Private Variable: DATABASE_URL"] -.->|"Injected at runtime"| RenderAPI
+        RenderAPI -->|"psycopg2.connect (SSL)"| NeonDB[("Neon PostgreSQL<br/>*.aws.neon.tech")]
+    end
+
+    subgraph Local ["Development Environment (Local Docker)"]
+        ComposeEnv["practica6-8/compose.yaml + .env<br/>DB_HOST=db, DB_PORT=5432"] -.->|"Injects local variables"| DockerAPI["Container: primaria_api (:5000)<br/>app.py (Lines 18-25)<br/>Fallback without DATABASE_URL"]
+        DockerAPI -->|"Docker internal network (:5432)"| DockerDB[("Container: primaria_db<br/>PostgreSQL 16 (5435:5432)")]
+        RunAll["practica6-8/scripts/run_all.py<br/>Practices 6-8 Automated SQL Runner"] -->|"Docker internal network (:5432)"| DockerDB
+        Admin["pgAdmin 4 / psql<br/>(Local Machine)"] -->|"localhost:5435"| DockerDB
+    end
+```
+
+### Connection Flow Summary
+
+| Environment | Configuration Source | Responsible Code | Database Target |
+| :--- | :--- | :--- | :--- |
+| **Production (Cloud)** | Render **Environment** tab (`DATABASE_URL`) | `Proyecto_Primaria/backend/app.py` (lines 14–17) | **Neon PostgreSQL** (`*.aws.neon.tech`) |
+| **Development (Docker API)** | `practica6-8/compose.yaml` & local `.env` (gitignored) | `Proyecto_Primaria/backend/app.py` (lines 18–25) | `primaria_db` container (internal port `5432`) |
+| **SQL Practices Runner** | `DB_HOST`, `DB_PORT`, `DB_NAME` Docker variables | `practica6-8/scripts/run_all.py` (lines 28–34) | `primaria_db` container (internal port `5432`) |
+| **Local Administration** | Port mapping in `compose.yaml` (`5435:5432`) | `pgAdmin 4` / `psql` CLI | `localhost:5435` → `primaria_db` |
+
+### Why is the Neon connection string not stored in GitHub?
+1. **Security:** Prevents public exposure of production usernames, passwords, and database endpoints in the Git history.
+2. **Portability:** Allows the exact same `app.py` file to run seamlessly in both local development (Docker) and cloud production (Render + Neon) without modifying the source code.
+
