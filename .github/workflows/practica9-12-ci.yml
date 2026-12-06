@@ -1,0 +1,52 @@
+name: Practica 9-12 CI
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main, practica9-12 ]
+
+jobs:
+  verify-database:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: primaria_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: primaria_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d primaria_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run numbered migrations in order
+        env:
+          PGPASSWORD: primaria_dev
+        run: |
+          set -e
+          for f in $(ls practica9-12/migraciones/*.sql | sort); do
+            echo ">>> Executing $f"
+            psql -h 127.0.0.1 -U postgres -d primaria_db -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Verify loaded schema and division query
+        env:
+          PGPASSWORD: primaria_dev
+        run: |
+          psql -h 127.0.0.1 -U postgres -d primaria_db -v ON_ERROR_STOP=1 -c "
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+            ORDER BY table_name;
+          "
+          psql -h 127.0.0.1 -U postgres -d primaria_db -v ON_ERROR_STOP=1 -f practica6-8/consultas/13-division-alumnos-todos-periodos.sql
